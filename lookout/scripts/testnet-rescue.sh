@@ -30,6 +30,19 @@ FEE_BPS=500             # 5% keeper fee
 
 log() { printf '\n== %s ==\n' "$1"; }
 
+# Like `stellar contract invoke`, but prints what it captured before exiting
+# on failure, so a broken run leaves a diagnosable log instead of a silent
+# `set -e` exit with nothing to go on.
+invoke() {
+  local out
+  if ! out=$(stellar contract invoke "$@" 2>&1); then
+    echo "$out" >&2
+    echo "ERROR: stellar contract invoke $* failed" >&2
+    exit 1
+  fi
+  printf '%s' "$out"
+}
+
 log "Generating testnet identities ($RUN_ID)"
 for role in payer owner keeper; do
   stellar keys generate --network testnet --fund --overwrite "$RUN_ID-$role" >/dev/null
@@ -57,8 +70,9 @@ VAULT_ID=$(stellar contract deploy --wasm "$VAULT_WASM" --source-account "$RUN_I
 echo "vault=$VAULT_ID"
 
 log "Owner approves the keeper"
-SET_KEEPER_TX=$(stellar contract invoke --id "$VAULT_ID" --source-account "$RUN_ID-owner" --network testnet \
-  -- set_keeper --keeper "$KEEPER_ADDR" --allowed true 2>&1 | grep -oE 'Signing transaction: [0-9a-f]+' | awk '{print $3}')
+SET_KEEPER_OUT=$(invoke --id "$VAULT_ID" --source-account "$RUN_ID-owner" --network testnet \
+  -- set_keeper --keeper "$KEEPER_ADDR" --allowed true)
+SET_KEEPER_TX=$(echo "$SET_KEEPER_OUT" | grep -oE 'Signing transaction: [0-9a-f]+' | awk '{print $3}')
 
 log "Fetching upstream one-way-channel at $UPSTREAM_COMMIT"
 git clone --quiet https://github.com/stellar-experimental/one-way-channel.git "$UPSTREAM_DIR"
@@ -74,21 +88,21 @@ CHANNEL_ID=$(stellar contract deploy --wasm "$CHANNEL_WASM" --source-account "$R
 echo "channel=$CHANNEL_ID"
 
 log "Payer signs a commitment for $COMMIT_AMOUNT stroops, offline"
-COMMITMENT_BYTES=$(stellar contract invoke --id "$CHANNEL_ID" --source-account "$RUN_ID-payer" --network testnet \
+COMMITMENT_BYTES=$(invoke --id "$CHANNEL_ID" --source-account "$RUN_ID-payer" --network testnet \
   --send=no -- prepare_commitment --amount "$COMMIT_AMOUNT" | tr -d '"')
 SIGNATURE=$(node "$ROOT/scripts/sign-commitment.mjs" "$COMMITMENT_SEED" "$COMMITMENT_BYTES")
 echo "signature=$SIGNATURE"
 
 log "Payer calls close_start"
-CLOSE_START_OUT=$(stellar contract invoke --id "$CHANNEL_ID" --source-account "$RUN_ID-payer" --network testnet \
-  -- close_start 2>&1)
+CLOSE_START_OUT=$(invoke --id "$CHANNEL_ID" --source-account "$RUN_ID-payer" --network testnet \
+  -- close_start)
 CLOSE_START_TX=$(echo "$CLOSE_START_OUT" | grep -oE 'Signing transaction: [0-9a-f]+' | awk '{print $3}')
 EFFECTIVE_LEDGER=$(echo "$CLOSE_START_OUT" | grep -oE 'effective_at_ledger: [0-9]+' | awk '{print $2}')
 echo "close_start tx=$CLOSE_START_TX effective_at_ledger=$EFFECTIVE_LEDGER"
 
 log "Keeper rescues, before the waiting period ends"
-RESCUE_OUT=$(stellar contract invoke --id "$VAULT_ID" --source-account "$RUN_ID-keeper" --network testnet \
-  -- rescue --keeper "$KEEPER_ADDR" --channel "$CHANNEL_ID" --amount "$COMMIT_AMOUNT" --sig "$SIGNATURE" 2>&1)
+RESCUE_OUT=$(invoke --id "$VAULT_ID" --source-account "$RUN_ID-keeper" --network testnet \
+  -- rescue --keeper "$KEEPER_ADDR" --channel "$CHANNEL_ID" --amount "$COMMIT_AMOUNT" --sig "$SIGNATURE")
 RESCUE_TX=$(echo "$RESCUE_OUT" | grep -oE 'Signing transaction: [0-9a-f]+' | awk '{print $3}')
 TO_OWNER=$(echo "$RESCUE_OUT" | grep -oE 'to_owner: "[0-9]+"' | grep -oE '[0-9]+')
 KEEPER_FEE=$(echo "$RESCUE_OUT" | grep -oE 'keeper_fee: "[0-9]+"' | grep -oE '[0-9]+')
@@ -105,8 +119,8 @@ while true; do
 done
 
 log "Payer calls refund for the uncommitted remainder"
-REFUND_OUT=$(stellar contract invoke --id "$CHANNEL_ID" --source-account "$RUN_ID-payer" --network testnet \
-  -- refund 2>&1)
+REFUND_OUT=$(invoke --id "$CHANNEL_ID" --source-account "$RUN_ID-payer" --network testnet \
+  -- refund)
 REFUND_TX=$(echo "$REFUND_OUT" | grep -oE 'Signing transaction: [0-9a-f]+' | awk '{print $3}')
 REFUND_AMOUNT=$(echo "$REFUND_OUT" | grep -oE 'amount: "[0-9]+"' | grep -oE '[0-9]+')
 echo "refund tx=$REFUND_TX amount=$REFUND_AMOUNT"

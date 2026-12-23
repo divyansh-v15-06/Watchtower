@@ -67,3 +67,16 @@ M1: one real rescue on testnet. All transactions below are on Stellar testnet
 close on real testnet infrastructure, without the payee or owner signing
 anything beyond the one-time `set_keeper` approval, and the payer's
 uncommitted balance came back untouched.
+
+## Reproduction run: rescue-1798032894 (2026-12-23T13:41:34Z)
+
+Via `scripts/testnet-rescue.sh`.
+
+| Field | Value |
+| --- | --- |
+| Vault | `CA7ALIQS4HVQKJR2KS4EXRVRYMZA7YOLKCI5SOORT6AZOGUBNWAXYVYS` |
+| Channel | `CCM4Y7M6ZJX6WEWQPBE7LB5AW5S2CXNDSXFKVWSPN2PDHS245U3WFS4Z` |
+| set_keeper tx | `6e2b4ecb0781f66908112a574564a26e56cfda731247ca3b04c05c2a7892cf1a` |
+| close_start tx | `f5d3054e5615496acbd9f3d5a5970763a3d8ff8dfe2a1cc861742cbcdc48910a` |
+| rescue tx | `17f1ef09cf122cffa148476d1062aa90c7fa4b8e6c4c88230a1462944d1c71af` (to_owner=285000000, keeper_fee=15000000) |
+| refund tx | `2cc6cd419a8c3f2cf45d82d5d244ffe7d608f0092aa439b2306096b62908fdb0` (amount=200000000) |

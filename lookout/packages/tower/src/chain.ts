@@ -29,7 +29,8 @@ const DEFAULT_RPC_URL: Record<NetworkId, string> = {
   mainnet: "https://soroban-rpc.mainnet.stellar.gateway.fm",
 };
 
-const ALL_ZEROS = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+/** The null account used as a throwaway simulation source. Must be a valid StrKey or every simulated call (`prepare_commitment` included) fails with "accountId is invalid" — caught only by actually running it against real RPC, since `new Account()` doesn't validate its argument. */
+export const ALL_ZEROS = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const DEFAULT_FEE = "100";
 
 /** The vault's `#[contracterror] Error` codes, mirrored from `contracts/payee-vault/src/lib.rs`. */
