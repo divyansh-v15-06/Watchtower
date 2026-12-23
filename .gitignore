@@ -1,0 +1,8 @@
+target/
+node_modules/
+dist/
+.env
+*.sqlite
+test_snapshots/
+# Unrelated personal notes that ended up in this folder; not part of this repo.
+LFX-MENTORSHIP.md
