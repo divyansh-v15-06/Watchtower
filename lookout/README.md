@@ -11,6 +11,21 @@ the refund, the payer takes back the whole balance, including what you already e
 Only the recipient can settle, so an ordinary account cannot outsource this without sharing its
 secret key.
 
+The official `@stellar/mpp` SDK ships `watchChannel`, which polls for the `close` event and can
+resume from a given ledger after a restart. That solves *detecting* a close. It does not solve
+*acting* on one: `watchChannel` just calls your `onEvent` callback, and only a process holding the
+recipient's key can actually sign and submit `settle` or `close`. If that process is the one that's
+down -- the exact moment this matters -- detection changes nothing. Lookout's payee vault moves the
+authority to settle onto a contract instead, so a separate, always-on keeper can act in the payee's
+place without ever holding its key.
+
+## Who this is for
+
+Anyone who gets paid per request over an MPP channel and doesn't want their payout tied to one
+process staying up: a pay-per-call AI agent API, a metered SaaS endpoint, anything billed through
+`@stellar/mpp` where a crash, a redeploy or a bad deploy at the wrong moment would otherwise mean
+losing whatever was earned since the last time the server itself settled.
+
 ## The idea
 
 Make the recipient a contract, the **payee vault**. Anyone holding a commitment can submit it
@@ -32,20 +47,68 @@ Unaudited. The upstream channel contract is also unaudited and experimental.
 
 ## How to run
 
-Needs Rust 1.91 or newer.
+Needs Rust 1.91+ with the `wasm32v1-none` target, the `stellar` CLI (v30+), and Node 22+.
+
+Contract tests, no network needed:
 
     cargo test
+    cargo clippy --no-deps --all-targets -p payee-vault -- -D warnings
 
 `problem_*` tests reproduce the loss. `keeper_rescues_*` shows the fix.
 
-## Trust model
+TypeScript (tower, plugin, demo) -- install once, then build and test:
+
+    pnpm install
+    pnpm build
+    pnpm test
+
+The one-command demo, against real testnet, no secrets needed -- deploys two fresh channels,
+pays both the same amount, kills the payee's "server", closes both, and prints the contrast:
+
+    pnpm demo
+
+To reproduce the original M1 rescue directly, with every contract ID and tx hash appended to
+`docs/PROOF.md` as it happens:
+
+    scripts/testnet-rescue.sh
+
+To run the tower by itself, against a channel you already deployed:
+
+    LOOKOUT_KEEPER_SECRET=S... node packages/tower/dist/cli.js
+
+Env vars: `LOOKOUT_KEEPER_SECRET` (required), `LOOKOUT_NETWORK` (default `testnet`),
+`LOOKOUT_RPC_URL`, `LOOKOUT_PORT` (default `8787`), `LOOKOUT_DB_PATH`,
+`LOOKOUT_POLL_INTERVAL_MS` (default `15000`).
+
+## Contract IDs
+
+Nothing here is a permanent deployment -- `pnpm demo` and `scripts/testnet-rescue.sh` each deploy
+fresh contracts on every run. `docs/PROOF.md` records the IDs and transaction hashes for every run
+that's happened so far, with explorer links.
+
+## Trust model and limits
 
 - With a vault as recipient, `close()` in `@stellar/mpp` cannot sign for it. Use the vault's owner-only
   `close`, or `sweep` to leave the channel open.
-- A keeper can fail to act. It cannot redirect funds.
-- A keeper needs a copy of each new commitment. If it holds an old one, only the old amount is safe.
+- A tower protects only up to the last commitment it actually received. A plugin that can't reach
+  any tower can't be protected by one.
+- A keeper (tower) can fail to act -- go down, lag, lose a race. It cannot redirect funds anywhere
+  but the owner's address fixed at deployment; the worst it can do is nothing.
+- A keeper needs a copy of each new commitment. If it holds an old one, only that old amount is safe.
+- The tower sees every channel amount it watches.
 - The vault reads "close pending" from the error `refund` returns, because the channel has no getter
   for it. If upstream changes that error code, `rescue` stops working and `sweep` still works.
+- Nothing here is audited, including the upstream channel contract.
+
+## What's unfinished
+
+- **Single tower only.** The plugin sends each commitment to one tower; the design supports more
+  (the vault doesn't care who calls `rescue`), but nothing here runs more than one, so that single
+  tower is a point of failure the trust model above already states plainly.
+- **No live status page.** `pnpm demo` prints explorer links to the terminal; there's no small page
+  showing covered amount, countdown and outcome.
+- **Testnet only.** Never deployed or tested against mainnet.
+- **No demo video.**
 
 ## License
 
