@@ -55,12 +55,20 @@ from it.
 - The published server does **not** store voucher signatures, only the cumulative amount. So the
   plugin takes the signature from the incoming credential, whose payload is
   `{ action: 'voucher', amount, signature }`: a decimal string and 128 hex characters.
-  How `mppx` parses that credential from a request has not been checked. Look it up first.
+  Confirmed in M3: `mppx`'s default `http()` transport carries the credential in the request's
+  `Authorization` header (`Payment <base64url>`). `Credential.fromRequest(request)`, exported from
+  `mppx` itself, both reads that header and deserializes it in one call — no need to touch
+  `mppx/server` internals. The channel address isn't in the voucher payload; it's in
+  `credential.challenge.request.channel`, since the channel method's own request schema is
+  `{ amount, channel, ... }` and the challenge echoes the original request.
 - `getChannelState({ channel, network })` reads close status from contract storage. Use
   `balance`, `refundWaitingPeriod`, `token`, `from`, `to`, `closeEffectiveAtLedger` and
-  `currentLedger`; check the installed types, since main has extra fields.
-- On main, `recipient` in the server's channel options is compared with the channel's `to` as a
-  string, so a `C...` vault address should work. Confirm it on the published package in M3.
+  `currentLedger`; check the installed types, since main has extra fields. `closeEffectiveAtLedger`
+  has no getter either; the SDK reads it straight out of the channel's instance-storage ledger
+  entry, matching the enum-variant encoding `ScVal::Vec([ScVal::Symbol(variant_name)])`. The tower's
+  `readCommitmentKey` reads `CommitmentKey` the same way, since that one has no getter at all.
+- Confirmed on the published package: `recipient` in the server's channel options is compared with
+  the channel's `to` with plain `!==`, so a `C...` vault address works.
 - The SDK's own close signs with a keypair, so it cannot close for a vault. Use the vault's `close`.
 - Peer versions: `@stellar/stellar-sdk` ^15.1.0, `mppx` ^0.6.31. Install these, not the latest.
 
