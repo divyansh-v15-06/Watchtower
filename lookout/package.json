@@ -8,7 +8,8 @@
   "scripts": {
     "build": "pnpm -r run build",
     "test": "pnpm -r run test",
-    "typecheck": "pnpm -r run typecheck"
+    "typecheck": "pnpm -r run typecheck",
+    "demo": "pnpm --filter @lookout/demo run demo"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "15.1.0"

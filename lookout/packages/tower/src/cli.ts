@@ -29,10 +29,21 @@ function main(): void {
 
   const loop = startPollLoop({ store, chain, keeperAddress: keeper.publicKey() }, pollIntervalMs);
 
+  // A close failing (e.g. a disk hiccup mid-write) must not stop the process
+  // from exiting cleanly -- a tower that's shutting down anyway is past the
+  // point where that matters.
   const shutdown = () => {
     loop.stop();
-    server.close();
-    store.close();
+    try {
+      server.close();
+    } catch (err) {
+      console.error("server.close() failed during shutdown:", err);
+    }
+    try {
+      store.close();
+    } catch (err) {
+      console.error("store.close() failed during shutdown:", err);
+    }
     process.exit(0);
   };
   process.on("SIGINT", shutdown);

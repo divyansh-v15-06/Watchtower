@@ -34,6 +34,74 @@ function sh(cmd: string, args: string[], cwd?: string): string {
   return execFileSync(cmd, args, { cwd, encoding: "utf8" }).trim();
 }
 
+/** Clones and builds the upstream channel wasm once, for callers deploying more than one channel. */
+export function buildChannelWasm(): { wasmPath: string; cleanup: () => void } {
+  console.log(`[deploy] fetching + building upstream one-way-channel at ${UPSTREAM_COMMIT}`);
+  const upstreamDir = mkdtempSync(path.join(tmpdir(), "lookout-channel-"));
+  sh("git", ["clone", "--quiet", "https://github.com/stellar-experimental/one-way-channel.git", upstreamDir]);
+  sh("git", ["checkout", "--quiet", UPSTREAM_COMMIT], upstreamDir);
+  sh("stellar", ["contract", "build", "--package", "channel"], upstreamDir);
+  const wasmPath = path.join(upstreamDir, "target/wasm32v1-none/release/channel.wasm");
+  return { wasmPath, cleanup: () => rmSync(upstreamDir, { recursive: true, force: true }) };
+}
+
+export interface PlainDeployment {
+  runId: string;
+  payerAddr: string;
+  recipientAddr: string;
+  recipientSecret: string;
+  commitmentPub: string;
+  commitmentSecret: string;
+  channelId: string;
+  token: string;
+}
+
+/** Deploys a channel paying a plain account, the way most MPP integrations do today -- no vault, no keeper. */
+export function deployPlainChannel(options: DeployOptions, channelWasm: string): PlainDeployment {
+  const runId = `plain-${Date.now()}`;
+
+  for (const role of ["payer", "recipient"]) {
+    sh("stellar", ["keys", "generate", "--network", "testnet", "--fund", "--overwrite", `${runId}-${role}`]);
+  }
+  sh("stellar", ["keys", "generate", "--overwrite", `${runId}-commitment`]);
+
+  const payerAddr = sh("stellar", ["keys", "address", `${runId}-payer`]);
+  const recipientAddr = sh("stellar", ["keys", "address", `${runId}-recipient`]);
+  const recipientSecret = sh("stellar", ["keys", "show", `${runId}-recipient`]);
+  const commitmentPub = sh("stellar", ["keys", "address", `${runId}-commitment`]);
+  const commitmentSecret = sh("stellar", ["keys", "show", `${runId}-commitment`]);
+  const commitmentPubHex = Buffer.from(StrKey.decodeEd25519PublicKey(commitmentPub)).toString("hex");
+
+  const token = sh("stellar", ["contract", "id", "asset", "--asset", "native", "--network", "testnet"]);
+
+  console.log(`[deploy] deploying a plain channel (to=${recipientAddr}, deposit=${options.deposit})`);
+  const channelId = sh("stellar", [
+    "contract",
+    "deploy",
+    "--wasm",
+    channelWasm,
+    "--source-account",
+    `${runId}-payer`,
+    "--network",
+    "testnet",
+    "--",
+    "--token",
+    token,
+    "--from",
+    payerAddr,
+    "--commitment_key",
+    commitmentPubHex,
+    "--to",
+    recipientAddr,
+    "--amount",
+    String(options.deposit),
+    "--refund_waiting_period",
+    String(options.waitingPeriod),
+  ]);
+
+  return { runId, payerAddr, recipientAddr, recipientSecret, commitmentPub, commitmentSecret, channelId, token };
+}
+
 export function deployChannel(options: DeployOptions): Deployment {
   const runId = `session-${Date.now()}`;
 
