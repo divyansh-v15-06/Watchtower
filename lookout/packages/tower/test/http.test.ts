@@ -94,6 +94,22 @@ describe("tower HTTP API", () => {
       expect((await status.json()).covered).toBe("1000");
     });
 
+    it("reports close status and current ledger for the live status page", async () => {
+      chain.setState(
+        "CCHANNEL",
+        fakeChannelState({ to: "CVAULT", refundWaitingPeriod: 60, closeEffectiveAtLedger: 1200, currentLedger: 1150 }),
+      );
+      const res = await fetch(`${baseUrl}/channels/CCHANNEL`);
+      expect(await res.json()).toMatchObject({ closeEffectiveAtLedger: 1200, currentLedger: 1150 });
+    });
+
+    it("serves the live status page", async () => {
+      const res = await fetch(`${baseUrl}/status`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/html");
+      expect(await res.text()).toContain("Lookout");
+    });
+
     it("rejects a forged signature", async () => {
       const amount = 1000n;
       const forger = makeCommitmentKeypair();

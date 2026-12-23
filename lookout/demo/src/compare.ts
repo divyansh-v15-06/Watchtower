@@ -155,6 +155,7 @@ async function main(): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ channel: vaulted.channelId, vault: vaulted.vaultId }),
   });
+  console.log(`Live status: http://127.0.0.1:${TOWER_PORT}/status?channel=${vaulted.channelId}\n`);
 
   console.log("\n== Both payees accept a payment, same amount, same terms ==");
   const bytesA = prepareCommitment(plain.channelId, `${plain.runId}-payer`, COMMIT_AMOUNT);

@@ -12,6 +12,74 @@ function minWaitingPeriodLedgers(pollIntervalMs: number): number {
   return Math.ceil((pollIntervalMs / 1000 / APPROX_LEDGER_SECONDS) * MIN_POLL_CYCLES);
 }
 
+/** A small live view of one channel: covered amount, close countdown, outcome. No build step. */
+const STATUS_PAGE = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lookout</title>
+<style>
+  body { font: 16px/1.5 ui-monospace, monospace; background: #0b0f14; color: #d6e2ea; margin: 0; padding: 2rem; }
+  h1 { font-size: 1.1rem; color: #7fd3ff; }
+  .row { margin: 0.6rem 0; }
+  .label { color: #7a8a99; }
+  .amount { color: #9fe8a0; }
+  .pending { color: #e8c76a; }
+  .done { color: #9fe8a0; font-weight: bold; }
+  .lost { color: #e86a6a; font-weight: bold; }
+  a { color: #7fd3ff; }
+  input { font: inherit; background: #131a22; color: inherit; border: 1px solid #2a3642; padding: 0.3rem; width: 56ch; }
+</style>
+</head>
+<body>
+<h1>Lookout -- live channel status</h1>
+<div class="row"><span class="label">channel:</span> <input id="channel" placeholder="paste a channel contract ID (C...)"></div>
+<div id="out"></div>
+<script>
+const params = new URLSearchParams(location.search);
+const input = document.getElementById("channel");
+const out = document.getElementById("out");
+if (params.get("channel")) input.value = params.get("channel");
+
+function render(row) {
+  if (row.error) { out.innerHTML = '<div class="row lost">' + row.error + '</div>'; return; }
+  const pending = row.closeEffectiveAtLedger !== null;
+  const ledgersLeft = pending ? row.closeEffectiveAtLedger - row.currentLedger : null;
+  let html = '<div class="row"><span class="label">covered:</span> <span class="amount">' + row.covered + ' stroops</span></div>';
+  html += '<div class="row"><span class="label">close pending:</span> ' + (pending ? '<span class="pending">yes, effective at ledger ' + row.closeEffectiveAtLedger + '</span>' : 'no') + '</div>';
+  if (pending) {
+    html += '<div class="row"><span class="label">current ledger:</span> ' + row.currentLedger + '</div>';
+    html += '<div class="row"><span class="label">ledgers until refund:</span> ' + Math.max(0, ledgersLeft) + '</div>';
+  }
+  if (row.lastRescue) {
+    const cls = row.lastRescue.status === "confirmed" ? "done" : "pending";
+    html += '<div class="row ' + cls + '">last ' + row.lastRescue.kind + ': ' + row.lastRescue.status;
+    if (row.lastRescue.txHash) html += ' -- <a href="https://stellar.expert/explorer/testnet/tx/' + row.lastRescue.txHash + '" target="_blank">' + row.lastRescue.txHash + '</a>';
+    html += '</div>';
+  } else {
+    html += '<div class="row label">no rescue attempt yet</div>';
+  }
+  out.innerHTML = html;
+}
+
+async function poll() {
+  const channel = input.value.trim();
+  if (!channel) { out.innerHTML = ""; return; }
+  try {
+    const res = await fetch("/channels/" + encodeURIComponent(channel));
+    render(await res.json());
+  } catch (err) {
+    out.innerHTML = '<div class="row lost">' + err + '</div>';
+  }
+}
+input.addEventListener("input", poll);
+setInterval(poll, 2000);
+poll();
+</script>
+</body>
+</html>
+`;
+
 async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
@@ -108,10 +176,13 @@ export function createRequestListener({ store, chain, pollIntervalMs }: CreateAp
         const row = store.getChannel(decodeURIComponent(channelMatch[1]));
         if (!row) return send(res, 404, { error: "channel not registered" });
         const lastAttempt = store.lastAttempt(row.channel);
+        const state = await chain.getChannelState(row.channel);
         return send(res, 200, {
           channel: row.channel,
           vault: row.vault,
           covered: row.coveredAmount.toString(),
+          closeEffectiveAtLedger: state.closeEffectiveAtLedger,
+          currentLedger: state.currentLedger,
           lastRescue: lastAttempt
             ? {
                 kind: lastAttempt.kind,
@@ -121,6 +192,12 @@ export function createRequestListener({ store, chain, pollIntervalMs }: CreateAp
               }
             : null,
         });
+      }
+
+      if (method === "GET" && url.pathname === "/status") {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(STATUS_PAGE);
+        return;
       }
 
       send(res, 404, { error: "not found" });
