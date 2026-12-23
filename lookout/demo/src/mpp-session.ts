@@ -37,6 +37,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// So a thrown error still kills the spawned tower, instead of leaking it to
+// squat on TOWER_PORT for the next run.
+let activeTower: ChildProcess | undefined;
+process.on("exit", () => activeTower?.kill("SIGTERM"));
+
 function waitForHealth(url: string, timeoutMs = 15_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   const attempt = async (): Promise<void> => {
@@ -75,6 +80,7 @@ async function main(): Promise<void> {
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
+  activeTower = tower;
   tower.stdout?.on("data", (chunk) => process.stdout.write(`[tower] ${chunk}`));
   tower.stderr?.on("data", (chunk) => process.stderr.write(`[tower] ${chunk}`));
   await waitForHealth(`http://127.0.0.1:${TOWER_PORT}/health`);

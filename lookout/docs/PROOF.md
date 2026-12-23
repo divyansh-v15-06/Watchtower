@@ -80,3 +80,23 @@ Via `scripts/testnet-rescue.sh`.
 | close_start tx | `f5d3054e5615496acbd9f3d5a5970763a3d8ff8dfe2a1cc861742cbcdc48910a` |
 | rescue tx | `17f1ef09cf122cffa148476d1062aa90c7fa4b8e6c4c88230a1462944d1c71af` (to_owner=285000000, keeper_fee=15000000) |
 | refund tx | `2cc6cd419a8c3f2cf45d82d5d244ffe7d608f0092aa439b2306096b62908fdb0` (amount=200000000) |
+
+## M3: a real MPP session, live on testnet
+
+Via `demo/src/mpp-session.ts` (`pnpm --filter @lookout/demo session`). Fresh vault
+`CAEQSOAXLQE6WOPS45PMQL2P7HQUAI2WGDV6BLNBUCEOM4O654HSAKWG`, channel
+`CCWQ4HVFCWMU7XP3ICW4JRRI4CCN5I2X4EEW2YUUH66NC54WDLD4NOLR`. A real tower
+(`packages/tower`) and a real `@stellar/mpp` paid API wrapped by `@lookout/plugin`,
+paid by a real `mppx` client over 6 requests of 1 XLM (10,000,000 stroops) each.
+
+- 5 paid requests, all `200`.
+- Tower caught up to the full 50,000,000 stroops; `exposure()` fell to `0`.
+- Tower killed. 6th paid request still got `200` -- the API kept answering with
+  no tower running.
+- `exposure()` rose to 10,000,000 (the one voucher no tower had acknowledged),
+  proving the plugin actually notices the tower is gone.
+
+**M3 passed.** Found and fixed two real bugs doing this: a one-character typo in
+`chain.ts`'s simulation account (every tower RPC call was failing) and a
+testnet/stellar-sdk XDR incompatibility (see `docs/SPEC.md`) -- neither was
+visible until this ran against live infrastructure.
