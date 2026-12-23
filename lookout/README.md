@@ -22,7 +22,7 @@ earn a capped fee, only when they settle during a pending close.
 | Part | State |
 | --- | --- |
 | Payee vault contract | 12 local tests pass, against the real channel source |
-| Testnet deployment | Not done |
+| Testnet deployment | Done. One real rescue, see `docs/PROOF.md` |
 | Keeper service | Not started |
 | MPP server plugin | Not started |
 | Demo | Not started |

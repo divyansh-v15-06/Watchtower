@@ -45,16 +45,25 @@ M1: one real rescue on testnet. All transactions below are on Stellar testnet
    Result: channel paid out 300000000 stroops to the vault; vault split it
    15000000 to the keeper (5% = `fee_bps`) and 285000000 to the owner.
 7. Payer calls `refund` after the waiting period elapses, to reclaim the
-   20 XLM (200000000 stroops) that was never committed: _pending, see below_.
+   20 XLM (200000000 stroops) that was never committed:
+   `e166b03eb7941aae725ba552fc474892941b063c4f87004b3408688f86a5bac0`.
+   Result: channel paid out 200000000 stroops directly to the payer, exactly
+   500000000 (deposit) - 300000000 (settled via rescue).
 
 ## Check (from `docs/PLAN.md`)
 
 - [x] Owner holds the earned amount minus the fee: 285000000 stroops, confirmed by
   the `Claimed` event in step 6.
 - [x] Keeper holds the fee: 15000000 stroops, confirmed by the same event.
-- [ ] Payer got only the rest (200000000 stroops, after `refund`): pending.
+- [x] Payer got only the rest: 200000000 stroops, confirmed by the `Refund`
+  event in step 7.
 - [x] Owner signed nothing after setup: the only owner signature anywhere in
   this run is step 2 (`set_keeper`). Steps 5-7 involve only the payer and the
   keeper.
 - [x] Every hash above is real and resolvable at
   `https://stellar.expert/explorer/testnet/tx/<hash>`.
+
+**M1 passed.** A keeper rescued an offline payee's earnings from a pending
+close on real testnet infrastructure, without the payee or owner signing
+anything beyond the one-time `set_keeper` approval, and the payer's
+uncommitted balance came back untouched.
