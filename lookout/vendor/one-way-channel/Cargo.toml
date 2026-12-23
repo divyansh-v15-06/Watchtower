@@ -1,0 +1,10 @@
+[package]
+name = "one-way-channel"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[lib]
+crate-type = ["lib"]
+doctest = false
+[dependencies]
+soroban-sdk = { workspace = true }
