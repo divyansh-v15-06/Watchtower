@@ -26,7 +26,7 @@ earn a capped fee, only when they settle during a pending close.
 | Tower service | Done. 28 tests; HTTP API, SQLite storage, poll loop |
 | MPP server plugin | Done. 7 tests, against real `mppx` credential helpers |
 | Real MPP session | Done, live on testnet: 5 paid requests fully covered, tower-down exposure confirmed. See `docs/PROOF.md` |
-| Demo | Not started |
+| Demo | Done, live on testnet: `pnpm demo`. See `docs/PROOF.md` |
 
 Unaudited. The upstream channel contract is also unaudited and experimental.
 
