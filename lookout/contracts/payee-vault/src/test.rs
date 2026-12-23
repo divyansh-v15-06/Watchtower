@@ -118,6 +118,22 @@ impl World {
     fn wait(&self, ledgers: u32) {
         self.env.ledger().with_mut(|l| l.sequence_number += ledgers);
     }
+    fn owner_sets_keeper(&self, keeper: &Address, allowed: bool) {
+        let invoke = MockAuthInvoke {
+            contract: &self.vault,
+            fn_name: "set_keeper",
+            args: (keeper, allowed).into_val(&self.env),
+            sub_invokes: &[],
+        };
+        let auth = [MockAuth {
+            address: &self.owner,
+            invoke: &invoke,
+        }];
+        self.vault()
+            .mock_auths(&auth)
+            .set_keeper(keeper, &allowed);
+        self.env.set_auths(&[]);
+    }
 }
 
 #[test]
@@ -149,6 +165,38 @@ fn keeper_rescues_offline_payee_without_any_payee_signature() {
     assert_eq!(w.balance(&w.keeper), 8);
     assert_eq!(w.balance(&w.payer), DEPOSIT - EARNED);
     assert_eq!(w.balance(&w.vault), 0);
+}
+
+#[test]
+fn a_second_independent_keeper_can_coexist_without_a_double_pay() {
+    // Redundancy: the owner can approve more than one keeper on the same
+    // vault. Whichever gets there first collects the fee; a second,
+    // independently-approved keeper's later attempt is a safe no-op, not an
+    // error or a second payout. This is what makes running more than one
+    // tower actually safe, not just permitted.
+    let w = World::new(true);
+    let keeper_b = Address::generate(&w.env);
+    w.owner_sets_keeper(&keeper_b, true);
+    w.payer_calls("close_start");
+    w.wait(WINDOW - 1);
+    assert_eq!(w.rescue(&w.keeper, EARNED), Ok(792));
+    assert_eq!(w.rescue(&keeper_b, EARNED), Err(Error::NothingToClaim));
+    assert_eq!(w.balance(&w.owner), 792);
+    assert_eq!(w.balance(&w.keeper), 8);
+    assert_eq!(w.balance(&keeper_b), 0);
+}
+
+#[test]
+fn owner_can_revoke_one_keeper_while_another_stays_approved() {
+    let w = World::new(true);
+    let keeper_b = Address::generate(&w.env);
+    w.owner_sets_keeper(&keeper_b, true);
+    w.owner_sets_keeper(&w.keeper, false);
+    w.payer_calls("close_start");
+    w.wait(WINDOW - 1);
+    assert_eq!(w.rescue(&w.keeper, EARNED), Err(Error::NotAKeeper));
+    assert_eq!(w.rescue(&keeper_b, EARNED), Ok(792));
+    assert_eq!(w.balance(&w.owner), 792);
 }
 
 #[test]
