@@ -1,0 +1,25 @@
+{
+  "name": "@lookout/tower",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "main": "./dist/index.js",
+  "bin": {
+    "lookout-tower": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node --no-warnings dist/cli.js"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "15.1.0",
+    "@stellar/mpp": "0.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
