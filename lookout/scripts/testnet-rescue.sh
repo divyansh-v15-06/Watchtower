@@ -43,7 +43,7 @@ COMMITMENT_PUB=$(stellar keys address "$RUN_ID-commitment")
 COMMITMENT_SEED=$(stellar keys show "$RUN_ID-commitment")
 COMMITMENT_PUB_HEX=$(node --input-type=module -e "
 import { StrKey } from '@stellar/stellar-sdk';
-process.stdout.write(StrKey.decodeEd25519PublicKey('$COMMITMENT_PUB').toString('hex'));
+process.stdout.write(Buffer.from(StrKey.decodeEd25519PublicKey('$COMMITMENT_PUB')).toString('hex'));
 ")
 echo "payer=$PAYER_ADDR owner=$OWNER_ADDR keeper=$KEEPER_ADDR commitment_key=$COMMITMENT_PUB"
 
@@ -96,7 +96,10 @@ echo "rescue tx=$RESCUE_TX to_owner=$TO_OWNER keeper_fee=$KEEPER_FEE"
 
 log "Waiting for ledger $EFFECTIVE_LEDGER so the payer can refund the rest"
 while true; do
-  CURRENT=$(curl -s https://horizon-testnet.stellar.org/ 2>/dev/null | grep -oE '"history_latest_ledger":[0-9]+' | grep -oE '[0-9]+' || true)
+  CURRENT=$(curl -s -m 10 -X POST https://soroban-testnet.stellar.org/ \
+    -H "Content-Type: application/json" \
+    -d '{"jsonrpc":"2.0","id":1,"method":"getLatestLedger"}' 2>/dev/null \
+    | grep -oE '"sequence":[0-9]+' | grep -oE '[0-9]+' || true)
   [ -n "$CURRENT" ] && [ "$CURRENT" -ge "$EFFECTIVE_LEDGER" ] && break
   sleep 10
 done

@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { StrKey } from "@stellar/stellar-sdk";
 
-const ROOT = path.resolve(fileURLToPath(import.meta.url), "../../../..");
+const ROOT = path.resolve(fileURLToPath(import.meta.url), "../../..");
 const UPSTREAM_COMMIT = "25dea1b";
 
 export interface Deployment {
@@ -48,7 +48,7 @@ export function deployChannel(options: DeployOptions): Deployment {
   const keeperSecret = sh("stellar", ["keys", "show", `${runId}-keeper`]);
   const commitmentPub = sh("stellar", ["keys", "address", `${runId}-commitment`]);
   const commitmentSecret = sh("stellar", ["keys", "show", `${runId}-commitment`]);
-  const commitmentPubHex = StrKey.decodeEd25519PublicKey(commitmentPub).toString("hex");
+  const commitmentPubHex = Buffer.from(StrKey.decodeEd25519PublicKey(commitmentPub)).toString("hex");
 
   console.log("[deploy] building the payee vault");
   sh("stellar", ["contract", "build"], ROOT);

@@ -71,6 +71,21 @@ from it.
   the channel's `to` with plain `!==`, so a `C...` vault address works.
 - The SDK's own close signs with a keypair, so it cannot close for a vault. Use the vault's `close`.
 - Peer versions: `@stellar/stellar-sdk` ^15.1.0, `mppx` ^0.6.31. Install these, not the latest.
+- **Confirmed in M3, against live testnet:** `@stellar/stellar-sdk@15.1.0`'s XDR bindings don't
+  recognize a `StellarValueType` variant testnet's current protocol closes ledgers with, so
+  `rpc.Server#getLatestLedger()` throws `XDR Read Error: unknown StellarValueType member for value
+  3` trying to decode `headerXdr`/`metadataXdr` — fields nothing here reads. This breaks
+  `getChannelState` outright (it calls `getLatestLedger` for `currentLedger`), so it isn't a
+  cosmetic issue. Bumping `@stellar/stellar-sdk` past 15.x isn't a fix: `@stellar/mpp@0.7.1`'s own
+  compiled code (e.g. `shared/scval.js`) calls the old `ScVal.switch()`/`.vec()`/`.sym()` method API
+  directly, which 16.x/17.x's rewritten XDR classes (`instanceof ScValVec`, `.value` properties) no
+  longer have — confirmed by actually bumping it and watching `@stellar/mpp` itself throw. Worked
+  around instead in `packages/tower/src/sdk-compat.ts`: monkey-patch
+  `rpc.Server.prototype.getLatestLedger` to return the SDK's own unparsed `_getLatestLedger()`
+  result (same method, no XDR decode), since only `.sequence` is ever read from it. Call
+  `patchGetLatestLedger()` before anything touches `getChannelState` — the tower does this itself on
+  import; the demo does it explicitly, since the channel server method also checks on-chain state by
+  default.
 
 ## Tower
 

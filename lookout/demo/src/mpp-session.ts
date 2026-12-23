@@ -14,10 +14,16 @@ import { Mppx as ServerMppx, Store as ServerStore } from "mppx/server";
 import { stellar as clientStellar } from "@stellar/mpp/channel/client";
 import { Mppx as ClientMppx } from "mppx/client";
 import { wrapHandler } from "@lookout/plugin";
+import { patchGetLatestLedger } from "@lookout/tower";
 import { deployChannel } from "./deploy.js";
 import { serve } from "./http-bridge.js";
 
-const ROOT = path.resolve(fileURLToPath(import.meta.url), "../../../..");
+// The channel server method below checks on-chain state by default, which
+// hits the same testnet/stellar-sdk incompatibility the tower works around.
+// See packages/tower/src/sdk-compat.ts for why.
+patchGetLatestLedger();
+
+const ROOT = path.resolve(fileURLToPath(import.meta.url), "../../..");
 const DEPOSIT = 500_000_000n; // 50 XLM
 const WAITING_PERIOD = 60;
 const FEE_BPS = 500;

@@ -11,8 +11,11 @@ import {
 } from "@stellar/stellar-sdk";
 import { getChannelState as getChannelStateSdk } from "@stellar/mpp/channel/server";
 import type { ChannelState } from "@stellar/mpp/channel/server";
+import { patchGetLatestLedger } from "./sdk-compat.js";
 
 export type { ChannelState };
+
+patchGetLatestLedger();
 
 export type NetworkId = "testnet" | "mainnet";
 
