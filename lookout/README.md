@@ -22,9 +22,10 @@ earn a capped fee, only when they settle during a pending close.
 | Part | State |
 | --- | --- |
 | Payee vault contract | 12 local tests pass, against the real channel source |
-| Testnet deployment | Done. One real rescue, see `docs/PROOF.md` |
-| Keeper service | Not started |
-| MPP server plugin | Not started |
+| Testnet deployment | Done. One real rescue, reproducible via `scripts/testnet-rescue.sh`, see `docs/PROOF.md` |
+| Tower service | Done. 28 tests; HTTP API, SQLite storage, poll loop |
+| MPP server plugin | Done. 7 tests, against real `mppx` credential helpers |
+| Real MPP session | Done, live on testnet: 5 paid requests fully covered, tower-down exposure confirmed. See `docs/PROOF.md` |
 | Demo | Not started |
 
 Unaudited. The upstream channel contract is also unaudited and experimental.
