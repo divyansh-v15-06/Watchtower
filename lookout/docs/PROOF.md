@@ -1,0 +1,60 @@
+# Proof
+
+M1: one real rescue on testnet. All transactions below are on Stellar testnet
+("Test SDF Network ; September 2015"), explorer links via stellar.expert.
+
+## Wasm
+
+| Contract | Source | Hash |
+| --- | --- | --- |
+| `channel` | upstream `one-way-channel` at commit `25dea1b` | `adac02404163b26bbe6e324dbeeb6a494c950a67cb4ed72e6148408248ffb2e8` |
+| `payee-vault` | this repo, `contracts/payee-vault` | `c7e481ad8d887e42057fba96539456691e769deba734f5104c354d622422cf95` |
+
+## Identities
+
+| Role | Address |
+| --- | --- |
+| Owner | `GBBVTJXNVWQL5DO4I7DM2PU32MOPQCYRLQVEYSZ2W5JFIN3FF5SIB6E3` |
+| Payer (channel `from`) | `GBMEC5V5QMH4B225I5OD3ZXLNCLBEUGEE7VG5XWEXFHIDC7NKGLSSL6R` |
+| Keeper | `GCTHSDKQDMUUVXF6MPJ2Q3DBDLYVEHOXO2RLC2INFW3IX2O5N4WWIUDC` |
+| Commitment key (raw ed25519, not a funded account) | `GDBATFJ7XSK7ST5JYXRANGGL3YHWELQUO7EDZKLKKDEZH5LJMBE5HA7E` |
+
+## Contracts
+
+| Contract | ID |
+| --- | --- |
+| Payee vault (`owner` = Owner above, `fee_bps` = 500) | `CCHS5C4YLL7ZEVQMOON7QGVNFE2Y2VUWUD62UOZW7JD3YQEMV2RSGFYC` |
+| Channel (`to` = vault, deposit 500000000 stroops = 50 XLM, `refund_waiting_period` = 60 ledgers) | `CARSUBE53H5P3S6BJRUNEISJVTVVEX7UPDNX5TXIBHMQQUWURVMEQC3K` |
+
+## Transactions, in order
+
+1. Deploy vault: upload `16bc0585f5f0454cfff974da137e220304893404e097ae6bca24470950e1a17e`,
+   create `e35bbc60f5592f24b2c17f2d0a866ff3c915c9c0cc3657ac37bffd1f91a4a56f`
+2. Owner approves the keeper (`set_keeper`): `f842d93532f049b5c6d1b01b4a97bdc9742e8b6fb0dfef5de6429f97434de77c`
+3. Deploy channel, `to` = vault, payer deposits 50 XLM: upload `40c6e9304e05ddaa77dac203ebbd3485ec62636115f93c1670008fc3ab314f1e`,
+   create `b498050221db7b3102b673ca10651cef57ae62b17e59d6d4a7291e23fc3d966e`
+4. Payer signs a commitment for 30 XLM (300000000 stroops) offline, using the
+   bytes from `prepare_commitment`, with the commitment key's ed25519
+   secret — never submitted on-chain.
+5. Payer calls `close_start`: `a18bb1584a5810df39b675942c58add74370dba0085b37013204e3be45e68235`.
+   Effective at ledger 6400966 (close_start landed at ledger ~6400906, so the
+   60-ledger `refund_waiting_period` matches).
+6. Keeper calls the vault's `rescue` with the signed commitment, **before**
+   ledger 6400966, no payee/owner signature involved:
+   `2553067aa012571ef911ab606d82ab5bf37d6add86a253d267a03f22f4a5f791`.
+   Result: channel paid out 300000000 stroops to the vault; vault split it
+   15000000 to the keeper (5% = `fee_bps`) and 285000000 to the owner.
+7. Payer calls `refund` after the waiting period elapses, to reclaim the
+   20 XLM (200000000 stroops) that was never committed: _pending, see below_.
+
+## Check (from `docs/PLAN.md`)
+
+- [x] Owner holds the earned amount minus the fee: 285000000 stroops, confirmed by
+  the `Claimed` event in step 6.
+- [x] Keeper holds the fee: 15000000 stroops, confirmed by the same event.
+- [ ] Payer got only the rest (200000000 stroops, after `refund`): pending.
+- [x] Owner signed nothing after setup: the only owner signature anywhere in
+  this run is step 2 (`set_keeper`). Steps 5-7 involve only the payer and the
+  keeper.
+- [x] Every hash above is real and resolvable at
+  `https://stellar.expert/explorer/testnet/tx/<hash>`.
