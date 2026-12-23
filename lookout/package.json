@@ -9,7 +9,8 @@
     "build": "pnpm -r run build",
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck",
-    "demo": "pnpm --filter @lookout/demo run demo"
+    "demo": "pnpm --filter @lookout/demo run demo",
+    "redundancy": "pnpm --filter @lookout/demo run redundancy"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "15.1.0"

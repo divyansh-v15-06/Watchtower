@@ -102,6 +102,36 @@ export function deployPlainChannel(options: DeployOptions, channelWasm: string):
   return { runId, payerAddr, recipientAddr, recipientSecret, commitmentPub, commitmentSecret, channelId, token };
 }
 
+export interface Keeper {
+  addr: string;
+  secret: string;
+}
+
+/** Generates a fresh funded identity and has the vault's owner approve it as an additional keeper. */
+export function approveExtraKeeper(runId: string, ownerRunAlias: string, vaultId: string, label: string): Keeper {
+  const alias = `${runId}-${label}`;
+  sh("stellar", ["keys", "generate", "--network", "testnet", "--fund", "--overwrite", alias]);
+  const addr = sh("stellar", ["keys", "address", alias]);
+  const secret = sh("stellar", ["keys", "show", alias]);
+  sh("stellar", [
+    "contract",
+    "invoke",
+    "--id",
+    vaultId,
+    "--source-account",
+    ownerRunAlias,
+    "--network",
+    "testnet",
+    "--",
+    "set_keeper",
+    "--keeper",
+    addr,
+    "--allowed",
+    "true",
+  ]);
+  return { addr, secret };
+}
+
 export function deployChannel(options: DeployOptions): Deployment {
   const runId = `session-${Date.now()}`;
 
