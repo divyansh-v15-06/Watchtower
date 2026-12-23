@@ -42,6 +42,7 @@ earn a capped fee, only when they settle during a pending close.
 | MPP server plugin | Done. 7 tests, against real `mppx` credential helpers |
 | Real MPP session | Done, live on testnet: 5 paid requests fully covered, tower-down exposure confirmed. See `docs/PROOF.md` |
 | Demo | Done, live on testnet: `pnpm demo`. See `docs/PROOF.md` |
+| Multi-tower redundancy | Done, live on testnet: `pnpm redundancy` kills one tower, a second independent one rescues anyway. See `docs/PROOF.md` |
 
 Unaudited. The upstream channel contract is also unaudited and experimental.
 
@@ -66,6 +67,11 @@ The one-command demo, against real testnet, no secrets needed -- deploys two fre
 pays both the same amount, kills the payee's "server", closes both, and prints the contrast:
 
     pnpm demo
+
+The redundancy demo -- one channel, two independent keepers/towers, one killed before the payer
+closes, the other rescues anyway with no coordination between them:
+
+    pnpm redundancy
 
 To reproduce the original M1 rescue directly, with every contract ID and tx hash appended to
 `docs/PROOF.md` as it happens:
@@ -93,7 +99,10 @@ that's happened so far, with explorer links.
 - A tower protects only up to the last commitment it actually received. A plugin that can't reach
   any tower can't be protected by one.
 - A keeper (tower) can fail to act -- go down, lag, lose a race. It cannot redirect funds anywhere
-  but the owner's address fixed at deployment; the worst it can do is nothing.
+  but the owner's address fixed at deployment; the worst it can do is nothing. The vault supports
+  more than one approved keeper for exactly this reason -- proven live: `pnpm redundancy` kills
+  one tower before the payer ever closes, and a second, independent one rescues anyway. See
+  `docs/PROOF.md`.
 - A keeper needs a copy of each new commitment. If it holds an old one, only that old amount is safe.
 - The tower sees every channel amount it watches.
 - The vault reads "close pending" from the error `refund` returns, because the channel has no getter
@@ -102,11 +111,11 @@ that's happened so far, with explorer links.
 
 ## What's unfinished
 
-- **Single tower only.** The plugin sends each commitment to one tower; the design supports more
-  (the vault doesn't care who calls `rescue`), but nothing here runs more than one, so that single
-  tower is a point of failure the trust model above already states plainly.
-- **No live status page.** `pnpm demo` prints explorer links to the terminal; there's no small page
-  showing covered amount, countdown and outcome.
+- **The one-command demo (`pnpm demo`) itself still runs a single tower.** Multi-tower redundancy
+  is real and proven (`pnpm redundancy`, `docs/PROOF.md`, plus the contract-level tests in
+  `contracts/payee-vault/src/test.rs`), and the plugin's own API already accepts more than one
+  tower (`WrapOptions.towers: Tower[]`) -- but the main demo wasn't rebuilt around it, to keep the
+  side-by-side comparison simple.
 - **Testnet only.** Never deployed or tested against mainnet.
 - **No demo video.**
 

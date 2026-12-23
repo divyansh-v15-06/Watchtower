@@ -142,3 +142,30 @@ just stdout; and the tower's shutdown handler had no `try`/`catch` around
 `server.close()`/`store.close()`, so a transient write failure there could
 throw uncaught and exit non-zero instead of reaching `process.exit(0)` --
 neither was visible until this ran end-to-end against live infrastructure.
+
+## Multi-tower redundancy, live on testnet
+
+Via `pnpm redundancy` (`demo/src/redundancy.ts`). One vault, one channel, two
+independently-approved keepers, each watched by its own tower process on its
+own port. Proves the trust model's "a keeper can fail to act, use more than
+one" line, instead of just stating it.
+
+| Step | Tx |
+| --- | --- |
+| Deploy vault, `fee_bps` = 500 | `1a06c38de6c7ad4e2428d5b433499903c5e0956cac38d22f0f3e02b83e9df5dc` → `CBYRSIAZPBCBPVJGH7AFTLABXEGKGK3CCKEQXZR23B7CDXY3F7CVFIDB` |
+| Owner approves keeper A | `3ce56eeb29c2530df8e05b69d2d9caed7d1049e0163003143c8c8df525d6ffa2` |
+| Deploy channel, `to` = vault | `6abc4c74543c67dc2bc60bca920d80925f20d5fe7757825c3c231d4e476850ee` → `CC7AYYSBKD6CEO36Y3PNH43GBSJXNRQGWZONN6NR34C6ZZTMTRPUDS7Y` |
+| Owner approves keeper B (second, independent keeper) | `15a333be9b6c0cb61468a2c84567f49664f1bcb5869fdcba1ce0d88bd1df69c6` |
+| Both towers (ports 8796, 8797) registered and pushed the same commitment | -- |
+| **Tower A killed** (`SIGTERM`), before anything else happens | -- |
+| `close_start`, with tower A already gone | `bd88ab0bada306c0f477f296c2c08e5b581149c981d88151b408f3527d4c2b1c` |
+| Tower B's `rescue`, automatic, tower A never involved | `7d9f2b0c2d0aabc08085e32aa1fabd9f1ced7badafe04fab99dbfd806e5ae245` |
+| `refund` (the untouched 20 XLM) | `bbf61b194bce126b82037c5f863c7ff5d6e66fec4d82be0bbdb78a6537b6973e`, amount 200000000 |
+
+**Result:** owner received 285000000 stroops (the full 30 XLM commitment minus
+the 5% keeper fee) even though tower A -- the first keeper approved, the one
+that received the commitment first -- was dead before the payer ever started
+closing the channel. Tower B had no coordination with tower A and no special
+knowledge it was gone; it just kept polling and acted when the state said to.
+
+**Redundancy passed.**
