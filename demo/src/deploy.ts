@@ -14,6 +14,7 @@ const UPSTREAM_COMMIT = "25dea1b";
 export interface Deployment {
   runId: string;
   payerAddr: string;
+  payerSecret: string;
   ownerAddr: string;
   keeperAddr: string;
   keeperSecret: string;
@@ -48,6 +49,7 @@ export function buildChannelWasm(): { wasmPath: string; cleanup: () => void } {
 export interface PlainDeployment {
   runId: string;
   payerAddr: string;
+  payerSecret: string;
   recipientAddr: string;
   recipientSecret: string;
   commitmentPub: string;
@@ -66,6 +68,7 @@ export function deployPlainChannel(options: DeployOptions, channelWasm: string):
   sh("stellar", ["keys", "generate", "--overwrite", `${runId}-commitment`]);
 
   const payerAddr = sh("stellar", ["keys", "address", `${runId}-payer`]);
+  const payerSecret = sh("stellar", ["keys", "show", `${runId}-payer`]);
   const recipientAddr = sh("stellar", ["keys", "address", `${runId}-recipient`]);
   const recipientSecret = sh("stellar", ["keys", "show", `${runId}-recipient`]);
   const commitmentPub = sh("stellar", ["keys", "address", `${runId}-commitment`]);
@@ -99,7 +102,7 @@ export function deployPlainChannel(options: DeployOptions, channelWasm: string):
     String(options.waitingPeriod),
   ]);
 
-  return { runId, payerAddr, recipientAddr, recipientSecret, commitmentPub, commitmentSecret, channelId, token };
+  return { runId, payerAddr, payerSecret, recipientAddr, recipientSecret, commitmentPub, commitmentSecret, channelId, token };
 }
 
 export interface Keeper {
@@ -141,6 +144,7 @@ export function deployChannel(options: DeployOptions): Deployment {
   sh("stellar", ["keys", "generate", "--overwrite", `${runId}-commitment`]);
 
   const payerAddr = sh("stellar", ["keys", "address", `${runId}-payer`]);
+  const payerSecret = sh("stellar", ["keys", "show", `${runId}-payer`]);
   const ownerAddr = sh("stellar", ["keys", "address", `${runId}-owner`]);
   const keeperAddr = sh("stellar", ["keys", "address", `${runId}-keeper`]);
   const keeperSecret = sh("stellar", ["keys", "show", `${runId}-keeper`]);
@@ -227,6 +231,7 @@ export function deployChannel(options: DeployOptions): Deployment {
     return {
       runId,
       payerAddr,
+      payerSecret,
       ownerAddr,
       keeperAddr,
       keeperSecret,

@@ -98,7 +98,7 @@ async function main(): Promise<void> {
   console.log(`Tower B status: http://127.0.0.1:${TOWER_B_PORT}/status?channel=${vaulted.channelId}\n`);
 
   console.log("== The payee's server signs a commitment and forwards it to both towers ==");
-  const bytes = prepareCommitment(vaulted.channelId, `${vaulted.runId}-payer`, COMMIT_AMOUNT);
+  const bytes = await prepareCommitment(vaulted.channelId, COMMIT_AMOUNT);
   const signature = sign(vaulted.commitmentSecret, bytes);
   await pushCommitment(TOWER_A_PORT, vaulted.channelId, COMMIT_AMOUNT, signature);
   await pushCommitment(TOWER_B_PORT, vaulted.channelId, COMMIT_AMOUNT, signature);
@@ -109,7 +109,7 @@ async function main(): Promise<void> {
   await sleep(500);
 
   console.log("\n== The payer closes while tower A is gone ==");
-  const close = closeStart(vaulted.channelId, `${vaulted.runId}-payer`);
+  const close = await closeStart(vaulted.channelId, vaulted.payerSecret);
   console.log(`close_start: ${EXPLORER}/tx/${close.tx}`);
 
   console.log("\n== Waiting for tower B to rescue on its own ==");
@@ -123,7 +123,7 @@ async function main(): Promise<void> {
   await waitForLedger(close.effectiveLedger);
 
   console.log("\n== Payer takes back whatever was never settled ==");
-  const payerRefund = refund(vaulted.channelId, `${vaulted.runId}-payer`);
+  const payerRefund = await refund(vaulted.channelId, vaulted.payerSecret);
   console.log(`refund: ${EXPLORER}/tx/${payerRefund.tx} -- payer got back ${payerRefund.amount} stroops`);
 
   const keeperFee = (COMMIT_AMOUNT * BigInt(FEE_BPS)) / 10_000n;

@@ -1,15 +1,21 @@
-// Shared helpers for shelling out to the `stellar` CLI from a demo script.
-// Used by both compare.ts and redundancy.ts.
+// Shared helpers for compare.ts and redundancy.ts. Chain reads and payer
+// actions go straight through @stellar/stellar-sdk (see sdk.ts and
+// RpcChain); the only thing still shelled out is the local, offline
+// ed25519 commitment signer in scripts/sign-commitment.mjs.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Keypair } from "@stellar/stellar-sdk";
+import { RpcChain } from "@lookout/tower";
+import { invokeSigned } from "./sdk.js";
 
 const ROOT = path.resolve(fileURLToPath(import.meta.url), "../../..");
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
 
-// The stellar CLI writes its event log (where effective_at_ledger and amount
-// live) to stderr, and the plain return value to stdout -- so both streams
-// must be captured and merged, not just stdout.
+// Never used to sign anything -- prepareCommitmentBytes and getChannelState
+// only simulate/read, so RpcChain's required `keeper` is a throwaway here.
+const DUMMY_KEYPAIR = Keypair.random();
+
 export function sh(cmd: string, args: string[], cwd?: string): string {
   const result = spawnSync(cmd, args, { cwd, encoding: "utf8" });
   const combined = `${result.stdout ?? ""}${result.stderr ?? ""}`;
@@ -19,41 +25,35 @@ export function sh(cmd: string, args: string[], cwd?: string): string {
   return combined.trim();
 }
 
-export function invoke(args: string[]): string {
-  try {
-    return sh("stellar", ["contract", "invoke", ...args]);
-  } catch (err) {
-    console.error(err instanceof Error ? err.message : String(err));
-    throw err;
-  }
-}
-
 export function sign(seed: string, hexBytes: string): string {
   return sh("node", [path.join(ROOT, "scripts/sign-commitment.mjs"), seed, hexBytes]);
 }
 
-export function txHash(out: string): string {
-  const match = out.match(/Signing transaction: ([0-9a-f]+)/);
-  if (!match) throw new Error(`no transaction hash in output:\n${out}`);
-  return match[1];
+export async function prepareCommitment(channelId: string, amount: bigint): Promise<string> {
+  const chain = new RpcChain({ network: "testnet", keeper: DUMMY_KEYPAIR });
+  const bytes = await chain.prepareCommitmentBytes(channelId, amount);
+  return bytes.toString("hex");
 }
 
-export function prepareCommitment(channelId: string, payerAlias: string, amount: bigint): string {
-  return invoke(["--id", channelId, "--source-account", payerAlias, "--network", "testnet", "--send=no", "--", "prepare_commitment", "--amount", String(amount)]).replace(/"/g, "");
+export async function closeStart(channelId: string, payerSecret: string): Promise<{ tx: string; effectiveLedger: number }> {
+  const payer = Keypair.fromSecret(payerSecret);
+  const { hash } = await invokeSigned(channelId, payer, "close_start");
+  const chain = new RpcChain({ network: "testnet", keeper: DUMMY_KEYPAIR });
+  const state = await chain.getChannelState(channelId);
+  if (state.closeEffectiveAtLedger == null) {
+    throw new Error(`close_start on ${channelId}: closeEffectiveAtLedger still null after submission`);
+  }
+  return { tx: hash, effectiveLedger: state.closeEffectiveAtLedger };
 }
 
-export function closeStart(channelId: string, payerAlias: string): { tx: string; effectiveLedger: number } {
-  const out = invoke(["--id", channelId, "--source-account", payerAlias, "--network", "testnet", "--", "close_start"]);
-  const ledgerMatch = out.match(/effective_at_ledger: (\d+)/);
-  if (!ledgerMatch) throw new Error(`no effective_at_ledger in output:\n${out}`);
-  return { tx: txHash(out), effectiveLedger: Number(ledgerMatch[1]) };
-}
-
-export function refund(channelId: string, payerAlias: string): { tx: string; amount: bigint } {
-  const out = invoke(["--id", channelId, "--source-account", payerAlias, "--network", "testnet", "--", "refund"]);
-  const amountMatch = out.match(/amount: "(\d+)"/);
-  if (!amountMatch) throw new Error(`no amount in refund output:\n${out}`);
-  return { tx: txHash(out), amount: BigInt(amountMatch[1]) };
+export async function refund(channelId: string, payerSecret: string): Promise<{ tx: string; amount: bigint }> {
+  const payer = Keypair.fromSecret(payerSecret);
+  const chain = new RpcChain({ network: "testnet", keeper: DUMMY_KEYPAIR });
+  // refund() pays out the channel's entire remaining balance, so the balance
+  // right before the call is exactly the amount the payer is about to get.
+  const amount = (await chain.getChannelState(channelId)).balance;
+  const { hash } = await invokeSigned(channelId, payer, "refund");
+  return { tx: hash, amount };
 }
 
 export async function currentLedger(): Promise<number> {

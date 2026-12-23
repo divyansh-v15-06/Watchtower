@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { patchGetLatestLedger } from "@lookout/tower";
 import { buildChannelWasm, deployChannel, deployPlainChannel } from "./deploy.js";
-import { EXPLORER, closeStart, currentLedger, prepareCommitment, refund, sign, sleep, waitForLedger, waitForRescue } from "./shell.js";
+import { EXPLORER, closeStart, prepareCommitment, refund, sign, sleep, waitForLedger, waitForRescue } from "./shell.js";
 
 patchGetLatestLedger();
 
@@ -74,11 +74,11 @@ async function main(): Promise<void> {
   console.log(`Live status: http://127.0.0.1:${TOWER_PORT}/status?channel=${vaulted.channelId}\n`);
 
   console.log("\n== Both payees accept a payment, same amount, same terms ==");
-  const bytesA = prepareCommitment(plain.channelId, `${plain.runId}-payer`, COMMIT_AMOUNT);
+  const bytesA = await prepareCommitment(plain.channelId, COMMIT_AMOUNT);
   const sigA = sign(plain.commitmentSecret, bytesA);
   console.log(`Channel A: signed a commitment for ${COMMIT_AMOUNT} stroops (held by the payee's own app -- see below).`);
 
-  const bytesB = prepareCommitment(vaulted.channelId, `${vaulted.runId}-payer`, COMMIT_AMOUNT);
+  const bytesB = await prepareCommitment(vaulted.channelId, COMMIT_AMOUNT);
   const sigB = sign(vaulted.commitmentSecret, bytesB);
   const pushRes = await fetch(`http://127.0.0.1:${TOWER_PORT}/commitments`, {
     method: "POST",
@@ -93,9 +93,9 @@ async function main(): Promise<void> {
   console.log("Channel B: the tower already has it, and the tower is a separate process -- it doesn't care.\n");
 
   console.log("== The payer closes both channels while the payees are unreachable ==");
-  const closeA = closeStart(plain.channelId, `${plain.runId}-payer`);
+  const closeA = await closeStart(plain.channelId, plain.payerSecret);
   console.log(`Channel A close_start: ${EXPLORER}/tx/${closeA.tx}`);
-  const closeB = closeStart(vaulted.channelId, `${vaulted.runId}-payer`);
+  const closeB = await closeStart(vaulted.channelId, vaulted.payerSecret);
   console.log(`Channel B close_start: ${EXPLORER}/tx/${closeB.tx}`);
 
   console.log("\n== Waiting for the tower to rescue channel B on its own ==");
@@ -109,9 +109,9 @@ async function main(): Promise<void> {
   await waitForLedger(Math.max(closeA.effectiveLedger, closeB.effectiveLedger));
 
   console.log("\n== Payer takes back whatever was never settled ==");
-  const refundA = refund(plain.channelId, `${plain.runId}-payer`);
+  const refundA = await refund(plain.channelId, plain.payerSecret);
   console.log(`Channel A refund: ${EXPLORER}/tx/${refundA.tx} -- payer got back ${refundA.amount} stroops`);
-  const refundB = refund(vaulted.channelId, `${vaulted.runId}-payer`);
+  const refundB = await refund(vaulted.channelId, vaulted.payerSecret);
   console.log(`Channel B refund: ${EXPLORER}/tx/${refundB.tx} -- payer got back ${refundB.amount} stroops`);
 
   const lostA = COMMIT_AMOUNT;
