@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@stellar/stellar-sdk':
+        specifier: 15.1.0
+        version: 15.1.0
     devDependencies:
       '@types/node':
         specifier: ^22.10.2
@@ -17,6 +21,31 @@ importers:
       vitest:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.20.8)
+
+  demo:
+    dependencies:
+      '@lookout/plugin':
+        specifier: workspace:*
+        version: link:../packages/plugin
+      '@lookout/tower':
+        specifier: workspace:*
+        version: link:../packages/tower
+      '@stellar/mpp':
+        specifier: 0.7.1
+        version: 0.7.1(@stellar/stellar-sdk@15.1.0)(mppx@0.6.31)
+      '@stellar/stellar-sdk':
+        specifier: 15.1.0
+        version: 15.1.0
+      mppx:
+        specifier: 0.6.31
+        version: 0.6.31(typescript@5.9.3)(viem@2.58.15)
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.2
+        version: 22.20.8
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
 
   packages/plugin:
     dependencies:

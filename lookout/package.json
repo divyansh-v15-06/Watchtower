@@ -10,6 +10,9 @@
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck"
   },
+  "dependencies": {
+    "@stellar/stellar-sdk": "15.1.0"
+  },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "typescript": "^5.7.2",

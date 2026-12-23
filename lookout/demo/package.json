@@ -1,0 +1,22 @@
+{
+  "name": "@lookout/demo",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "session": "node --no-warnings dist/mpp-session.js"
+  },
+  "dependencies": {
+    "@lookout/plugin": "workspace:*",
+    "@lookout/tower": "workspace:*",
+    "@stellar/mpp": "0.7.1",
+    "@stellar/stellar-sdk": "15.1.0",
+    "mppx": "0.6.31"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}
