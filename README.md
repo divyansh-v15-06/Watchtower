@@ -1,6 +1,12 @@
 # Lookout
 
+[![CI](https://github.com/divyansh-v15-06/Watchtower/actions/workflows/ci.yml/badge.svg)](https://github.com/divyansh-v15-06/Watchtower/actions/workflows/ci.yml)
+
 Watchtower for MPP payment channels on Stellar, without handing over your key.
+
+If you only have a minute: `pnpm install && pnpm demo` deploys two fresh channels on testnet,
+pays both, takes the payee offline, and prints what each one recovers. No secrets needed. See
+[How to run](#how-to-run) for prerequisites.
 
 ## The problem
 
@@ -36,9 +42,9 @@ earn a capped fee, only when they settle during a pending close.
 
 | Part | State |
 | --- | --- |
-| Payee vault contract | 12 local tests pass, against the real channel source |
+| Payee vault contract | 14 local tests pass, against the real channel source, including multi-keeper cases |
 | Testnet deployment | Done. One real rescue, reproducible via `scripts/testnet-rescue.sh`, see `docs/PROOF.md` |
-| Tower service | Done. 28 tests; HTTP API, SQLite storage, poll loop |
+| Tower service | Done. 30 tests; HTTP API, SQLite storage, poll loop |
 | MPP server plugin | Done. 7 tests, against real `mppx` credential helpers |
 | Real MPP session | Done, live on testnet: 5 paid requests fully covered, tower-down exposure confirmed. See `docs/PROOF.md` |
 | Demo | Done, live on testnet: `pnpm demo`. See `docs/PROOF.md` |
@@ -117,7 +123,8 @@ that's happened so far, with explorer links.
   tower (`WrapOptions.towers: Tower[]`) -- but the main demo wasn't rebuilt around it, to keep the
   side-by-side comparison simple.
 - **Testnet only.** Never deployed or tested against mainnet.
-- **No demo video.**
+- **No demo video.** A video is optional for this hackathon; everything above is written to be
+  reproduced directly from a clean clone instead.
 
 ## License
 
