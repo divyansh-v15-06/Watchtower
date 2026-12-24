@@ -12,6 +12,8 @@ pays both, takes the payee offline, and prints what each one recovers. No secret
 
 ## The problem
 
+![The problem](assets/diagram_1_problem.png)
+
 In an MPP session, a payer deposits into a `one-way-channel` contract and pays by signing off-chain
 commitments. If the payer calls `close_start` and you do not submit your latest commitment before
 the refund, the payer takes back the whole balance, including what you already earned.
@@ -50,6 +52,12 @@ same one this project protects.
 Make the recipient a contract, the **payee vault**. Anyone holding a commitment can submit it
 through the vault, and the money can only go to the owner fixed at deployment. Approved keepers
 earn a capped fee, only when they settle during a pending close.
+
+## Architecture
+
+![The architecture](assets/diagram_2_architecture.png)
+
+![The rescue, step by step](assets/diagram_3_sequence.png)
 
 ## Status
 
