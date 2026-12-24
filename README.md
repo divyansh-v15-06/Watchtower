@@ -8,6 +8,8 @@ If you only have a minute: `pnpm install && pnpm demo` deploys two fresh channel
 pays both, takes the payee offline, and prints what each one recovers. No secrets needed. See
 [How to run](#how-to-run) for prerequisites.
 
+**[Demo video](https://youtu.be/FmVGo_xaJas)**
+
 ## The problem
 
 In an MPP session, a payer deposits into a `one-way-channel` contract and pays by signing off-chain
@@ -123,8 +125,6 @@ that's happened so far, with explorer links.
   tower (`WrapOptions.towers: Tower[]`) -- but the main demo wasn't rebuilt around it, to keep the
   side-by-side comparison simple.
 - **Testnet only.** Never deployed or tested against mainnet.
-- **No demo video.** A video is optional for this hackathon; everything above is written to be
-  reproduced directly from a clean clone instead.
 
 ## License
 
