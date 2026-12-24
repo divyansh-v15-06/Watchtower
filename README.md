@@ -1,4 +1,4 @@
-# Lookout
+![Lookout](assets/banner.png)
 
 [![CI](https://github.com/divyansh-v15-06/Watchtower/actions/workflows/ci.yml/badge.svg)](https://github.com/divyansh-v15-06/Watchtower/actions/workflows/ci.yml)
 
