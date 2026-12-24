@@ -34,6 +34,17 @@ process staying up: a pay-per-call AI agent API, a metered SaaS endpoint, anythi
 `@stellar/mpp` where a crash, a redeploy or a bad deploy at the wrong moment would otherwise mean
 losing whatever was earned since the last time the server itself settled.
 
+This isn't a hypothetical niche. Other projects, several from this same hackathon, are already
+building exactly this pattern -- a server metering or gating access per request over Stellar MPP or
+x402: [metertab](https://github.com/KODAM27/metertab) (per-chunk metered API streaming billed via
+MPP session channels), [orbit-pay](https://github.com/TheHydratedPelicanCoder/orbit-pay) (MPP/x402
+AI agent micropayments with its own spending-cap vault), [tollbooth-402](https://github.com/xieyangbaba-lab/tollbooth-402)
+(dual-protocol MPP + x402 payment gateway), and [PageSure](https://github.com/Saber1Y/PageSure)
+(a machine-payment gateway for APIs with provider policy enforcement). Whether each of their
+architectures shares Lookout's specific offline-payee exposure is an open question -- asked
+directly in the issues linked from `docs/PROOF.md` -- but the pattern they're all built on is the
+same one this project protects.
+
 ## The idea
 
 Make the recipient a contract, the **payee vault**. Anyone holding a commitment can submit it

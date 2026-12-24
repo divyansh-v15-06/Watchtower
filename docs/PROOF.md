@@ -169,3 +169,16 @@ closing the channel. Tower B had no coordination with tower A and no special
 knowledge it was gone; it just kept polling and acted when the state said to.
 
 **Redundancy passed.**
+
+## Operator outreach (market fit)
+
+Asked four builders of real, independent 2026 Stellar MPP/x402 payment-gateway projects whether
+their own architecture shares the offline-payee exposure Lookout addresses, or avoids it a
+different way:
+
+- https://github.com/KODAM27/metertab/issues/1
+- https://github.com/TheHydratedPelicanCoder/orbit-pay/issues/17
+- https://github.com/xieyangbaba-lab/tollbooth-402/issues/1
+- https://github.com/Saber1Y/PageSure/issues/2
+
+Replies, if and when they come, will be quoted here with the author's permission.
